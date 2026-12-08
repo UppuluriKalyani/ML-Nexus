@@ -257,10 +257,18 @@ class URLFeatureExtractor:
             self.features['DNSRecord'] = -1
 
     def check_web_traffic(self):
-        """Check web traffic (simplified)"""
+        """Check web traffic by the rank in the NetAPI Top 1M (data.alexa.com is gone).
+        As in the training data: 1 = rank under 100,000, 0 = a lower rank, -1 = not ranked."""
         try:
-            response = requests.get(f"https://data.alexa.com/data?cli=10&url={self.domain}")
-            self.features['web_traffic'] = 1 if response.status_code == 200 else -1
+            ext = tldextract.extract(self.url)
+            domain = '.'.join(part for part in (ext.domain, ext.suffix) if part)
+            response = requests.get('https://netapi.com/api-json/',
+                                    params={'method': 'domain-rank', 'domain': domain}, timeout=10)
+            rank = response.json().get('rank') if response.status_code == 200 else None
+            if rank is None:
+                self.features['web_traffic'] = -1
+            else:
+                self.features['web_traffic'] = 1 if rank < 100000 else 0
         except:
             self.features['web_traffic'] = -1
 
